@@ -40,6 +40,7 @@ async function checkNoHardcodedPaths() {
     'plugin.json',
     'mcp_config.json',
     'mcp/server.mjs',
+    'lib/ek-bridge.swift',
     'skills/apple-reminders/SKILL.md',
   ]
   const sidecarDir = join(ROOT, 'sidecars/reminders')

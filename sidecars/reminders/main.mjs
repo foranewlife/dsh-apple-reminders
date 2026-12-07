@@ -243,7 +243,7 @@ app.api(
 
       const shouldSync =
         !remindersDisabled &&
-        (!hasInitialSynced || data?.sync === '1' || Date.now() - lastBackgroundSyncAt >= 60_000);
+        (!hasInitialSynced || data?.sync === '1' || Date.now() - lastBackgroundSyncAt >= 120_000);
       if (shouldSync) {
         hasInitialSynced = true;
         triggerBackgroundSync(ctrl);

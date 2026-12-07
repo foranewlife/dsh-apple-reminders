@@ -45,8 +45,10 @@ import {
   pruneTrash,
   REPEAT_VALUES,
   TodoStore,
+  TOMBSTONE_MS,
+  TRASH_MS,
 } from './lib/store.js'
-import { CHEAP_FIELDS, FIELDS, planMerge, planPush, toMirror } from './lib/sync.js'
+import { CHEAP_FIELDS, EVENTKIT_FIELDS, FIELDS, planMerge, planPush, toMirror } from './lib/sync.js'
 
 /** The model-facing tool name; `todo_write` and `run_code` belong to the product. */
 const TOOL_NAME = 'personal_todos'
@@ -658,10 +660,18 @@ export function apply(ctx, config = {}) {
         if (entry.list !== undefined) item.list = entry.list
       })
     }
-    await store.commit((draft) => {
-      pruneTombstones(draft)
-      pruneTrash(draft)
-    })
+    const cur = store.get()
+    const now = Date.now()
+    const hasExpiredTombstones = cur.tombstones.some((entry) => !(entry.at > now - TOMBSTONE_MS))
+    const hasExpiredTrash = (Array.isArray(cur.trash) ? cur.trash : []).some(
+      (entry) => !(Number.isFinite(entry.deletedAt) && entry.deletedAt > now - TRASH_MS),
+    )
+    if (hasExpiredTombstones || hasExpiredTrash) {
+      await store.commit((draft) => {
+        pruneTombstones(draft)
+        pruneTrash(draft, now)
+      })
+    }
   }
 
   const syncLockDir = `${settings.file}.synclock`
@@ -775,8 +785,10 @@ export function apply(ctx, config = {}) {
             availableLists = [...new Set([...availableLists, ...missing])]
           }
         }
+        const allHaveFlags = lists.every((list) => !list.exists || list.flagsIncluded !== false)
+        const mergeFields = detailed ? (allHaveFlags ? FIELDS : EVENTKIT_FIELDS) : CHEAP_FIELDS
         await runPlan(planMerge(store.get().items, lists, store.get().tombstones, {
-          fields: detailed ? FIELDS : CHEAP_FIELDS,
+          fields: mergeFields,
           listOf,
           ...(settings.raceWindowMs === undefined ? {} : { raceMs: settings.raceWindowMs }),
         }))

@@ -817,6 +817,10 @@ async function pluginChecks(dir) {
   }
   equal(lockStillExists, false, '.synclock directory is cleaned up after sync passes complete')
 
+  const revBeforeNoopSync = (await post(procA, { op: 'list' })).payload.state.rev
+  const revAfterNoopSync = (await post(procA, { op: 'sync' })).payload.state.rev
+  equal(revAfterNoopSync, revBeforeNoopSync, 'an idle sync pass with zero changes does not bump rev or rewrite disk')
+
   return world
 }
 
